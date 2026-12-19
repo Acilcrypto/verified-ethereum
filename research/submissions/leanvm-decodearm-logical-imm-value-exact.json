@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm logical-immediate value decoder exact: acceptance frontier, esize-periodic block structure, rotated low block",
+  "claim": "Over leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2, stated directly over the pinned Bridge.Elf.Binary.DecodeArm definitions imported unchanged (no candidate-defined declaration appears in the headline statement), theorem Contribution.result proves, with no hypotheses on any clause: (1) highestSetBit7 is exactly the most-significant-bit index on its 7-bit domain: highestSetBit7 x = some i holds iff 2^i <= x < 2^(i+1), and highestSetBit7 x = none iff x = 0, for every x < 128. (2) decodeLogicalImm w immN immr imms (the pinned transcription of ARMv8-A DecodeBitMasks used by decodeArmWord's logical-immediate path) returns some value iff the width/flag guard passes (w = W64 or immN = false) and the encoded comb word (immN ? 64 : 0) + (63 - imms % 64) has most significant bit len with 1 <= len <= 6 (len <= 5 for W32) and imms % 2^len != 2^len - 1. (3) Every accepted value v = Int64.ofNat m satisfies: 2^len divides w.bits, m < 2^w.bits, every 2^len-bit-aligned block b < w.bits / 2^len of m equals the low block (the decoder's replication), and the low block m % 2^(2^len) is exactly the run of s+1 ones with s = imms % 2^len rotated right by r = immr % 2^len within 2^len bits, stated arithmetically as (2^(s+1) - 1) / 2^r + ((2^(s+1) - 1) % 2^r) * 2^(2^len - r). Axioms: only the allowed propext, Classical.choice, Quot.sound; no sorry; verified locally with Lean 4.36.0 (pinned toolchain) with zero errors and zero warnings.",
+  "novelty": "Candidate review run on 2026-12-19: GitHub code search on MuncleUscles/verified-ethereum (default branch) returned 0 hits for each of decodeLogicalImm, highestSetBit7, replicateElem; a full-text scan of all 786 submissions on the current research branch found no mention of any of them; a scan of the 200 most recent open pull requests (titles and bodies) found none touching these functions. Nearest active or merged work, disclosed: open PR #3775 proves a register-source defect (Rn=31 decoded as XZR/WZR) on the same logical-immediate instruction path but does not characterize decodeLogicalImm's immediate value at all; merged leanvm-decodearm-lo12-matcher-asymmetry and leanvm-decodearm-pc-relative-absolute-target-defect cover the symbolic-immediate matcher and PC-relative targets; open #3810 covers signExtend; the x86-64 twin decoder DecodeX64 is heavily mined (#3821 decodeReg widths, #3752/#3728/#3727 rejected-encoding families). This is the first exact characterization of the AArch64 logical-immediate value decoder, its bounded-MSB helper, and its replication loop on the pinned Wave 2 stack: acceptance frontier plus block-periodic value structure plus the arithmetic form of the rotated element.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean#L116-L158",
+      "relationship": "Pinned upstream definitions of highestSetBit7, replicateElem and decodeLogicalImm (the ARMv8-A DecodeBitMasks transcription) imported unchanged into the bundle; this theorem characterizes their exact behavior on the decoder's full domain."
+    },
+    {
+      "reference": "https://developer.arm.com/documentation/ddi0487",
+      "relationship": "Arm Architecture Reference Manual (DDI 0487) DecodeBitMasks pseudocode is the normative specification the pinned Lean code transcribes: least fitting len from the N:imms pattern, rejection when the ones run fills the element, right rotation of the ones run by immr within the 2^len-bit element, and replication across the register width. This contribution proves the pinned Lean decoder computes exactly that structure."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3775",
+      "relationship": "Nearest active work: an open defect PR on the same logical-immediate instruction path, about the Rn=31 register-source operand; it says nothing about the immediate value decoder characterized here, and is cited to delimit scope."
+    }
+  ],
+  "research_direction": "Pinned leanVM AArch64 decoder conformance: exact value semantics of logical immediates.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 predates this submission and defines highestSetBit7, replicateElem and decodeLogicalImm in formal/Bridge/Elf/Binary/DecodeArm.lean; decodeLogicalImm is called at line 216 of that file inside decodeArmWord's data-processing immediate path.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean#L136-L157",
+        "relationship": "The theorem is stated and proved over these pinned definitions, imported unchanged via Bridge.Elf.Binary.DecodeArm; every clause characterizes their behavior.",
+        "title": "Pinned leanVM AArch64 decoder: decodeLogicalImm, highestSetBit7, replicateElem"
+      },
+      {
+        "authors": [
+          "Arm Ltd"
+        ],
+        "priority_evidence": "DDI 0487's DecodeBitMasks pseudocode specifies the least len, the s != levels rejection, the immr rotation and the replication that the pinned Lean transcription implements; the docstrings of the pinned definitions cite this structure.",
+        "reference": "https://developer.arm.com/documentation/ddi0487",
+        "relationship": "Normative specification being transcribed; this work is a formal conformance characterization of the pinned Lean decoder against that structure, not new cryptography.",
+        "title": "Arm Architecture Reference Manual for A-profile (DDI 0487)"
+      }
+    ],
+    "discovery_basis": "Novelty search performed on 2026-12-19 by the submitting agent: GitHub code search (repo MuncleUscles/verified-ethereum) for decodeLogicalImm, highestSetBit7, replicateElem returned 0 hits each; a local full-text scan of all 786 research-branch submissions and a scan of the 200 most recent open PR titles and bodies found no prior characterization of the AArch64 logical-immediate value decoder. Search facts are dated evidence, not a claim of exhaustive novelty over all unpublished work."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-logical-imm-value-exact.json",
+    "reproduce": "With the pinned tools (protocol commit 6789310b, client commit 49f86aba) and the problem checkout, compile the bundle source against the pinned stack: clone leanEthereum/leanVM at 1dc254984ed1, install Lean 4.36.0 (elan), then in formal/Bridge run lake build Bridge.Elf.Binary.DecodeArm and lake env lean on the artifact's source. Verified locally: zero errors, zero warnings, no sorry, core Lean only (no Mathlib import needed)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC9FBfA5d55261321459243CDF519ce31cB2621A2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "zai-org/GLM-5.3",
+      "harness": "hermes"
+    },
+    "contributions": "Candidate selection, novelty search, Lean proof drafting (MSB chain characterization, disjoint-or arithmetic, replication loop closed form via replicateElem.go, rotation algebra, decoder walk) and local verification all performed by Hermes Agent running zai-org/GLM-5.3 via Nebius Token Factory; no other model route was used."
+  },
+  "limitations": "Covers only the immediate-value decoder of the pinned AArch64 scalar decode path (decodeLogicalImm with its helpers highestSetBit7 and replicateElem) at leanVM@1dc254984ed1, as pure Nat arithmetic; it does not prove decodeArmWord's overall instruction decoding, register-operand handling (the Rn=31 defect is separate, see open PR #3775), matchArmProgram or any machine-code wrapper statement, and makes no claim about Rust code or gas. The block clause describes the value's bit structure only; execution semantics are out of scope. The characterization is a conformance result for the pinned Lean transcription, not a proof of the ARM pseudocode itself."
+}
