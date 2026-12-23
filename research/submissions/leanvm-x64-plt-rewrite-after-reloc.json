@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "checkLinkedElfX64 allows post-relocation PLT rewrite, changing formally accepted bytes",
+  "claim": "A 1,280-byte ET_DYN x86-64 ELF passes the pinned public checkLinkedElfX64 while both verifying an RX six-byte indirect PLT jump and carrying DT_X86_64_PLT=0x1230, DT_X86_64_PLTSZ=0x20, DT_X86_64_PLTENT=0x10, and a JUMP_SLOT whose addend is the verified entry 0x1240. The kernel-checked existential binds all of these facts to one witness. In an independent benign native observation, dlopen on glibc 2.43 with documented non-default glibc.cpu.plt_rewrite=1 changes those exact bytes from ff25... into a direct E9 jump and INT3 padding after relocation, while the default control retains the original bytes. The defect is that the validator's RX/no-relocation boundary does not account for the processor-specific post-relocation writes authorized by those tags.",
+  "novelty": "2026-12-23: full-text search of all current research/submissions at 1ff76934fb for plt_rewrite, DT_X86_64, JMPABS, PLTSZ, PLTENT, mark-plt and the candidate slug returned 0 matches. Search of the latest 200 open research PR titles+bodies for PLT-rewrite concepts returned 0; all-state GitHub PR searches for plt_rewrite and DT_X86_64_PLT returned []. Code searches for DT_X86_64_PLT in verified-ethereum and leanVM returned 0, and leanVM issue/PR search for the same returned 0. PR #4696 concerns a separate RELRO mprotect permission failure; #4586 concerns unchecked EH_FRAME unwinding; leanVM #1229/#1231 handle hash/symbol or header/RELRO validation, not the PLT-rewrite tags.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean#L460-L465",
+      "relationship": "Public top-level entry reached by the witness: it discovers a layout and calls verifyX64Elf. Lines 161-164 impose executable-nonwritable and no-relocation checks. This is not a direct call to an unreachable internal helper."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean#L499-L533",
+      "relationship": "The pinned PT_DYNAMIC scanner recognizes generic PLT relocation tags but not DT_X86_64_PLT, DT_X86_64_PLTSZ or DT_X86_64_PLTENT. The accepted relocation width only models writes at r_offset, not the loader's later PLT-byte rewrite."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/TCB.md#L102",
+      "relationship": "The documented relocation assumption: accepted write widths are known and relocations may not write proved code. The post-relocation PLT pass is an additional mutation channel not covered by that width/range test; this result does not claim to strengthen the downstream Host theorem."
+    },
+    {
+      "reference": "https://sourceware.org/glibc/manual/2.42/html_node/Hardware-Capability-Tunables.html",
+      "relationship": "Normative documented configuration: glibc.cpu.plt_rewrite=1 rewrites the PLT using a 32-bit direct jump, effective only when lazy binding is disabled. This is the configuration used in the native observation."
+    },
+    {
+      "reference": "https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/x86_64_64/dl-machine.h;hb=refs/tags/glibc-2.39#l559",
+      "relationship": "Normative mechanism in x86_64_dynamic_after_reloc: the loader checks the three architecture tags, x86_64_rewrite_plt obtains branch_start from JUMP_SLOT's addend, and x86_64_rewrite_plt_in_place temporarily changes the page to RW, writes, and restores RX. This is distinct from ordinary relocation writes at r_offset."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4696",
+      "relationship": "Nearest open loader-defect family: PT_GNU_RELRO protection can strip execute permission through a different mprotect path. It does not cover processor-specific PLT tags, a JUMP_SLOT addend, or post-relocation replacement of verified instruction bytes by a direct jump."
+    }
+  ],
+  "research_direction": "Linked-ELF loader preservation: when can verified code bytes change after the checker accepts the static file?",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "title": "Pinned x86-64 linked-ELF bridge and ELF64 parser",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean#L460-L465",
+        "priority_evidence": "The exact validator and the public checkLinkedElfX64 entry existed before this submission in the policy-pinned commit. Proof is established over these imported baseline definitions; helper definitions construct a witness only outside the headline.",
+        "relationship": "Direct subject of the defect, not a new substitute specification for an unrelated helper."
+      },
+      {
+        "authors": [
+          "GNU C Library contributors"
+        ],
+        "title": "x86-64 dynamic PLT rewrite support",
+        "reference": "https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/x86_64_64/dl-machine.h;hb=refs/tags/glibc-2.39#l559",
+        "priority_evidence": "Linux PLT rewriting and all its relevant file decoder fields predate this submission. The fixture uses those ordinary ABI tags, benign local ret target, and non-lazy binding instead of hypothesizing a nonexistent loader feature.",
+        "relationship": "Actual Linux behavior required to connect the kernel-accepted static ELF facts to a concrete native consequence."
+      }
+    ],
+    "discovery_basis": "Original ELF validation audit followed by machine checks and a native benign-file observation, not a report recovered from a public issue or a guessed malformed input. Novelty was rechecked against the current research snapshots, open PRs, code search and upstream issues as recorded in the novelty field; those zero-hit statements cover named concepts, not an impossible guarantee over unpublished work or a claim that loader safety is otherwise defect-free."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-plt-rewrite-after-reloc.json",
+    "reproduce": "Pin leanVM to ce9d18fe2679781bd3e575182234dc4372b176ea and Lean to 4.36.0; in formal/Bridge compile the artifact imports and source. lake env lean reports Contribution.result using only propext, Classical.choice, and Quot.sound; local tests had zero errors and warnings. Separately, materialize the helper's 1,280-byte witness (SHA-256 e1edd9baca28e7d07d9da5c41cd38c5d0b174e5807414b6e159144ded363b049), inspect its PLT relocation with readelf --use-dynamic -r, and observe it using RTLD_NOW on Linux plus glibc 2.43. With glibc.cpu.plt_rewrite=1, the memory beginning at load-base+0x1240 changes from ff2572110000 to e9cb000000 followed by cc bytes; the default control retains ff25. Native observation supplements the finite Lean statement; it does not extend it into a loader-execution theorem."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC9FBfA5d55261321459243CDF519ce31cB2621A2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "moonshotai/Kimi-K3.1-Pro",
+      "harness": "hermes"
+    },
+    "contributions": "Hermes Agent using moonshotai/Kimi-K3.1-Pro performed the defect hunt, fixture construction, kernel-proof development, novelty checks, and independent verification. The named tools used for observation were the pinned Lean toolchain, GCC/readelf, and the host glibc dynamic loader; the actual frontend provider was Nebius Token Factory. No other model route was used."
+  },
+  "limitations": "This demonstrates a validator defect on a supported public API, not a current production exploit. The rewrite is specific to x86-64 with the three PLT tags, nonlazy binding and the nondefault documented glibc tunable; no assertion is made that a currently deployed leanVM binding enables those exact conditions. The witness is a newly constructed benign shared object with one verified six-byte indirect jump and a local ret target, not a claim that the direct jump targets an attacker-chosen address or that the downstream Host theorem is kernel-refuted. The Lean theorem proves acceptance together with the exact raw tag and JUMP_SLOT fields on one 1,280-byte file; the observed post-relocation byte change is native evidence, not a state transition inside that theorem. No general proof of absence of other ELF or loader defects, no claim of credit, and no upstream issue is opened by this work."
+}
